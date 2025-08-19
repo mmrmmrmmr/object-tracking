@@ -1,0 +1,99 @@
+import os
+
+name_list = list()
+num = 0
+path = "J:\\Dataset-UAV-123\\data\\UAV123\\data_seq\\UAV123\\05"
+
+for filename in os.listdir(path):
+    name_list.append(path + '/' + filename)
+    num += 1
+
+
+import numpy as np
+import cv2
+from time import time
+
+# import my_cf_and_cnn_1
+import my_cf_and_cnn_2
+# import my_cf_and_cnn_3
+
+
+
+def normalization(data):
+    _range = np.max(data) - np.min(data)
+    return (data - np.min(data)) / _range
+
+def OnMouseAction(event, x, y, flags, param):
+    global img, position1, position2
+    if event == cv2.EVENT_LBUTTONDOWN:  # 按下左键
+        position1 = [x, y]
+        position2 = None
+
+    elif event == cv2.EVENT_MOUSEMOVE and flags == cv2.EVENT_FLAG_LBUTTON:  # 按住左键拖曳不放开
+        position2 = [x, y]
+
+    elif event == cv2.EVENT_LBUTTONUP:  # 放开左键
+        position2 = [x, y]
+    # print(position1, position2)
+
+
+if __name__ == '__main__':
+
+    # 初始化视频捕获设备
+    # gVideoDevice = cv2.VideoCapture(0)
+
+    cv2.namedWindow('selection', cv2.WINDOW_AUTOSIZE)
+    cv2.setMouseCallback('selection', OnMouseAction)
+    position1 = None
+    position2 = None
+
+    # my_tracker = my_cf_and_cnn_1.tracker(False, True, True)
+    my_tracker = my_cf_and_cnn_2.tracker(False, True, True)
+    # my_tracker = my_cf_and_cnn_3.tracker(False, True, True)
+
+    i = 0
+    while True:
+        # CapStatus, frame = gVideoDevice.read()
+        frame = cv2.imread(name_list[i])
+
+        if cv2.waitKey(1) & 0xFF == ord('n'):
+            i += 1
+            continue
+
+        frame_s = frame.copy()
+
+        if position1 != None and position2!= None:
+            cv2.rectangle(frame_s, position1, position2, (0, 0, 255), 2, 4)
+        cv2.imshow('selection', frame_s)
+
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+
+            my_tracker.init(np.array([
+                                    min(position1[0], position2[0]), min(position1[1], position2[1]), abs(position1[0] - position2[0]), abs(position1[1] - position2[1])
+                                      ]),
+                            frame)
+            break
+
+    duration = 0.01
+
+    while True:
+        # CapStatus, frame = gVideoDevice.read()
+        # if CapStatus == False | frame.all() == None:
+        #     continue
+        frame = cv2.imread(name_list[i])
+        t0 = time()
+        my_tracker.detect(frame)
+        print(my_tracker.point)
+        cv2.rectangle(frame, (my_tracker.point[0], my_tracker.point[1]), (my_tracker.point[0]+my_tracker.point[2], my_tracker.point[1]+my_tracker.point[3]),
+                      (0, 255, 255), 1)
+        cv2.rectangle(frame, (my_tracker.point_p[0], my_tracker.point_p[1]), (my_tracker.point_p[0]+my_tracker.point_p[2], my_tracker.point_p[1]+my_tracker.point_p[3]),
+                      (0, 255, 255), 1)
+        t1 = time()
+        duration = 0.8 * duration + 0.2 * (t1 - t0)
+        # duration = t1-t0
+        cv2.putText(frame, 'FPS: ' + str(1 / duration)[:4].strip('.'), (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
+                    (0, 0, 255), 2)
+        cv2.imshow('2', frame)
+        i += 1
+        cv2.waitKey(1)
+
